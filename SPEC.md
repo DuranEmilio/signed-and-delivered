@@ -1,7 +1,7 @@
 # signed-and-delivered: specification of version 0.1
 
-**Status: specification. No code has been written.** This document says what the service
-will do, what it will not do, and how its promises will be tested. What is still undecided is
+**Status: implemented.** This document says what the service does, what it does not do, and
+how its promises are tested. It was written before the code. What is still undecided is
 listed in [Open questions](#13-open-questions).
 
 ## 1. What it is
@@ -40,7 +40,7 @@ for it, in any language.
 
 ## 3. What it promises
 
-Each of these will have a test that runs against a real PostgreSQL and real HTTP servers
+Each of these has a test that runs against a real PostgreSQL and real HTTP servers
 (section 10).
 
 1. **All or nothing.** When creating a message answers `201`, the message and one delivery
@@ -115,7 +115,8 @@ Lists come newest first. `limit` (50 by default, 200 at most) and `before` (an i
 through them.
 
 Errors are `{ "error": { "code": "…", "message": "…" } }` with `400` for a request that is
-not valid, `401` without the key, `404`, `413` for a body over the limit, and `500`.
+not valid, `401` without the key, `404`, `409` for sending a message again to a disabled
+endpoint, `413` for a body over the limit, and `500`.
 
 ### Creating a message
 
@@ -133,7 +134,9 @@ Content-Type: application/json
   "id": "msg_01a25bfa29f075c692c720d720a0e4b1",
   "type": "order.paid",
   "createdAt": "2026-12-09T18:04:11.120Z",
-  "deliveries": 2
+  "deliveries": 2,
+  "pending": 2,
+  "failed": 0
 }
 ```
 
@@ -229,7 +232,8 @@ That is 10 attempts in a little over 75 hours. After the tenth failure the deliv
   `failed` without a request.
 - **Resending.** `resend` works on a delivery in any state. A finished one starts the
   schedule again from the first attempt. A pending one makes its next attempt now. The record
-  keeps every attempt, and says which ones a person asked for.
+  keeps every attempt, and says which ones a person asked for. A disabled endpoint answers
+  `409`: enable it first.
 
 ## 7. Addresses the service refuses
 
@@ -240,8 +244,8 @@ the service connects only to public addresses.
   `::1`), private ranges (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`),
   link-local (`169.254.0.0/16`, which includes the metadata address of cloud providers, and
   `fe80::/10`), carrier NAT (`100.64.0.0/10`), `0.0.0.0/8`, multicast and reserved ranges, and
-  IPv6 addresses that carry one of those inside (`::ffff:0:0/96`, `64:ff9b::/96`,
-  `2002::/16`).
+  IPv6 addresses that carry an IPv4 address inside (`::ffff:0:0/96`, `64:ff9b::/96`,
+  `2002::/16`), whatever that address is.
 - When an endpoint is created or changed, a URL that names such an address is rejected.
 - Before every attempt the name is resolved. If any of its addresses is refused, nothing is
   sent.
@@ -274,7 +278,7 @@ API key and keeps it for as long as the tab is open.
 It reads the same API as everyone else and asks again every few seconds. There are no
 sockets.
 
-## 9. How it will work
+## 9. How it works
 
 ### Tables
 
@@ -347,7 +351,7 @@ same database: they share the work through the queue and need to know nothing ab
 other. On `SIGTERM` an instance stops taking attempts and waits for the ones on their way,
 which the 15-second limit keeps short.
 
-## 10. How the promises will be tested
+## 10. How the promises are tested
 
 The tests start the service against a real PostgreSQL and deliver to HTTP servers they start
 themselves, which answer what each test tells them to.
@@ -391,7 +395,7 @@ Two more, taken from skip-locked:
 | `RETENTION_DAYS`           | `30`     | How long a finished message is kept                  |
 | `ALLOW_INSECURE_ENDPOINTS` | off      | Development only: see section 7                      |
 
-The service creates and updates its tables when it starts. `docker compose up` will start it
+The service creates and updates its tables when it starts. `docker compose up` starts it
 with its database.
 
 ## 12. Later
@@ -406,12 +410,10 @@ with its database.
 
 ## 13. Open questions
 
-1. **Does Bun check the certificate against the name when the URL holds an address?** Its
-   documentation says so. A first trial got a `200` from a public server through an address
-   that had been resolved and checked. The trial with a wrong name failed too, but it was
-   the server that refused the handshake, so it proved nothing. The test with a local TLS
-   server (section 10) settles it, and it is the first thing to write. If Bun did not check,
-   section 7 needs another way to connect.
+1. **Answered: Bun checks the certificate against the name when the URL holds an address.**
+   A test with a certificate authority of its own shows it. The name on the certificate gets
+   a `200`, another name is refused with `ERR_TLS_CERT_ALTNAME_INVALID`, and an authority
+   that is not trusted with `UNABLE_TO_VERIFY_LEAF_SIGNATURE`.
 2. **Should skip-locked give `backoff` the error?** Today it receives only the number of the
    attempt, so the queue cannot wait for a `retry-after` by itself. That is why each attempt
    is a job of its own here. With the error, a delivery could be one job that the queue
