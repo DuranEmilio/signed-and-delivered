@@ -1,0 +1,37 @@
+{
+  "name": "signed-and-delivered",
+  "version": "0.1.0",
+  "description": "A service that delivers webhooks, for Bun and PostgreSQL.",
+  "author": "Emilio Duran",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DuranEmilio/signed-and-delivered.git"
+  },
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.4",
+  "engines": {
+    "bun": ">=1.4.4"
+  },
+  "scripts": {
+    "start": "bun src/main.ts",
+    "db": "docker run -d --rm --name signed-and-delivered-pg -e POSTGRES_HOST_AUTH_METHOD=trust -p 127.0.0.1:54330:5432 postgres:18-alpine",
+    "test": "bun test",
+    "mutate": "bun test/mutate.ts",
+    "typecheck": "bun check",
+    "format": "bun fmt"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "skip-locked": "0.2.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "standardwebhooks": "^1.4.2",
+    "typescript": "^7.0.2"
+  }
+}
