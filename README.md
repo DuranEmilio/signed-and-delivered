@@ -20,6 +20,11 @@ each one answers, and records every attempt.
 - **No requests to private addresses**, whatever a webhook URL says or resolves to.
 - **A record of every attempt**, and a panel to read it and to send a message again.
 
+![The panel while a delivery fails twice and is sent again by hand](demo/panel.webp)
+
+The panel, with a message that one endpoint takes and another answers with `503` twice,
+until it is sent again by hand.
+
 ## Run it
 
 ```sh
@@ -160,6 +165,9 @@ bun test        # about 35 seconds
 bun run mutate  # checks the tests, about 10 minutes
 bun check && bun fmt
 ```
+
+The recording at the top comes from [`demo/`](demo): local receivers, the data, and a script
+that drives the panel in Chrome. The first lines of each file say how to run it.
 
 ## License
 
